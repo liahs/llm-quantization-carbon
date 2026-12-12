@@ -1,0 +1,13 @@
+# Pinned to the last combination AutoAWQ was tested with (torch 2.6.0 / transformers 4.51.3).
+# torch itself comes from the Docker base image; on a bare host install it first from https://pytorch.org
+transformers==4.51.3
+accelerate
+datasets
+huggingface_hub
+bitsandbytes
+codecarbon
+nvidia-ml-py
+autoawq==0.2.9
+jupyterlab
+pandas
+matplotlib
