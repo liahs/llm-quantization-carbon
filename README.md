@@ -75,3 +75,6 @@ What happened so far:
 python bench.py --model Qwen/Qwen2.5-1.5B-Instruct --quant nf4 --task mbpp --n 50 --repeats 3 --out results.jsonl
 ```
 > MBPP runs execute model-generated code. Run them inside the container, not on your host.
+
+## License
+[MIT](LICENSE)
