@@ -120,8 +120,10 @@ def energy_of(t):
 
 runs = []
 for r in range(args.repeats):
-    t1 = OfflineEmissionsTracker(country_iso_code=args.country, log_level="error", save_to_file=False)
-    t2 = OfflineEmissionsTracker(country_iso_code=args.country2, log_level="error", save_to_file=False)
+    t1 = OfflineEmissionsTracker(country_iso_code=args.country, log_level="error", save_to_file=False,
+                                 allow_multiple_runs=True)
+    t2 = OfflineEmissionsTracker(country_iso_code=args.country2, log_level="error", save_to_file=False,
+                                 allow_multiple_runs=True)
     if cuda:
         torch.cuda.reset_peak_memory_stats()
     t1.start(); t2.start()
