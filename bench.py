@@ -5,7 +5,7 @@ Each pass has its own NOR + DEU CodeCarbon trackers running over the same measur
 Usage: python bench.py --model Qwen/Qwen2.5-1.5B-Instruct --quant {fp16,nf4,int8,awq} \
          --task {mbpp,gsm8k} --n 50 --repeats 3 [--out results.jsonl]
 """
-import argparse, json, re, time, warnings
+import argparse, json, os, re, time, warnings
 import torch
 from datasets import load_dataset
 from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
@@ -118,8 +118,25 @@ def energy_of(t):
     d = getattr(t, "final_emissions_data", None)
     return getattr(d, "energy_consumed", None)
 
+# Checkpoint after every repeat, so a disconnect loses at most the repeat in progress.
+# The partial file sits next to --out and is keyed on everything that makes repeats comparable.
+partial = None
 runs = []
-for r in range(args.repeats):
+if args.out:
+    from pathlib import Path
+    slug = re.sub(r"[^A-Za-z0-9]+", "_", f"{args.model}_{args.quant}_{args.task}_n{args.n}_tok{MAXTOK}")
+    partial = Path(args.out).parent / f".partial_{slug}.json"
+    if partial.exists():
+        runs = json.loads(partial.read_text())[: args.repeats]
+        print(f"resuming: {len(runs)}/{args.repeats} repeats already done ({partial.name})", flush=True)
+
+def checkpoint():
+    if partial:
+        tmp = partial.with_suffix(".tmp")
+        tmp.write_text(json.dumps(runs))
+        os.replace(tmp, partial)
+
+for r in range(len(runs), args.repeats):
     t1 = OfflineEmissionsTracker(country_iso_code=args.country, log_level="error", save_to_file=False,
                                  allow_multiple_runs=True)
     t2 = OfflineEmissionsTracker(country_iso_code=args.country2, log_level="error", save_to_file=False,
@@ -142,7 +159,11 @@ for r in range(args.repeats):
                  "gen_seconds": secs, "truncated": trunc,
                  "peak_vram_mb": torch.cuda.max_memory_allocated() / 2**20 if cuda else None,
                  "energy_kwh": energy_of(t1),
-                 f"emissions_g_{args.country}": e1 * 1000, f"emissions_g_{args.country2}": e2 * 1000})
+                 f"emissions_g_{args.country}": e1 * 1000, f"emissions_g_{args.country2}": e2 * 1000,
+                 "gpu": torch.cuda.get_device_name(0) if cuda else "cpu",
+                 "finished_at": time.strftime("%Y-%m-%dT%H:%M:%S")})
+    checkpoint()
+    print(f"saved repeat {r+1}/{args.repeats}", flush=True)
 
 mean = lambda k: sum(x[k] for x in runs) / len(runs)
 result = {"model": args.model, "quant": args.quant, "task": args.task, "n": args.n, "repeats": args.repeats,
@@ -153,3 +174,5 @@ print(json.dumps(result))
 if args.out:
     with open(args.out, "a") as f:
         f.write(json.dumps(result) + "\n")
+    if partial and partial.exists():
+        partial.unlink()  # the config is complete; its checkpoint is no longer needed

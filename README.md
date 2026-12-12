@@ -37,6 +37,7 @@ Preliminary results (single runs; GSM8K n=100, MBPP n=50):
 ### Phase 1 redo: repeats (`carbon_phase1_repeats.ipynb`, `bench.py`) [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/liahs/llm-quantization-carbon/blob/main/carbon_phase1_repeats.ipynb)
 Fixes the problems above:
 - Each config runs in its own process (`bench.py`), with a warmup and then several repeated passes.
+- Progress is checkpointed after every repeat, so a Colab disconnect loses at most the repeat in progress. Rerunning the notebook continues from there.
 - GSM8K answers are compared numerically.
 - Confidence intervals: t-intervals for speed and energy, Wilson intervals for accuracy.
 - Comparisons use carbon **per token** as well as per run.
