@@ -41,8 +41,9 @@ Fixes the problems above:
 - Confidence intervals: t-intervals for speed and energy, Wilson intervals for accuracy.
 - Comparisons use carbon **per token** as well as per run.
 - Validity checks flag any number that shouldn't be quoted.
+- GSM8K's `max_new_tokens` was raised from 256 to **512**. In the smoke test (2026-12-12), 50–60% of Qwen's GSM8K answers hit 256 tokens and were cut off before the final number. The original Phase 1 runs used 256, so their GSM8K accuracy is likely understated.
 
-**Status: not run yet.** This is the next step.
+**Status:** smoke test passed on a Colab T4 (2026-12-12); the full run (n=250/257, 3 repeats) is in progress.
 
 ### Phase 2: can integer kernels remove the penalty? (`carbon_phase2.ipynb`)
 Hypothesis: AWQ (fused 4-bit kernels) or INT8 (the T4 *does* have INT8 tensor cores) should recover the speed, and so the carbon, that NF4 loses.

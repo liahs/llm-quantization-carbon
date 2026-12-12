@@ -25,7 +25,7 @@ ap.add_argument("--country", default="NOR")
 ap.add_argument("--country2", default="DEU")
 ap.add_argument("--out", help="append the result JSON line to this file")
 args = ap.parse_args()
-MAXTOK = args.max_new_tokens or (300 if args.task == "mbpp" else 256)
+MAXTOK = args.max_new_tokens or (300 if args.task == "mbpp" else 512)  # 256 cut off 50-60% of GSM8K answers
 
 cuda = torch.cuda.is_available()
 if args.quant != "fp16" and not cuda:
