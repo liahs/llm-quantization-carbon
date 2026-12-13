@@ -44,7 +44,33 @@ Fixes the problems above:
 - Validity checks flag any number that shouldn't be quoted.
 - GSM8K's `max_new_tokens` was raised from 256 to **512**. In the smoke test (2026-12-12), 50–60% of Qwen's GSM8K answers hit 256 tokens and were cut off before the final number. The original Phase 1 runs used 256, so their GSM8K accuracy is likely understated.
 
-**Status:** smoke test passed on a Colab T4 (2026-12-12); the full run (n=250/257, 3 repeats) is in progress.
+**Status:** GSM8K half done (2026-12-13). MBPP half still to run.
+
+#### GSM8K results (Kaggle T4, n=250, 3 repeats, max_new_tokens=512)
+
+One uninterrupted 8.3 h background run on Kaggle; the validity checks flagged nothing. Raw records: [`data/phase1_gsm8k_kaggle_t4_2026-12-13.jsonl`](data/phase1_gsm8k_kaggle_t4_2026-12-13.jsonl), summary: [`data/phase1_gsm8k_summary.csv`](data/phase1_gsm8k_summary.csv). Grams are per run of 250 questions.
+
+| Model | Precision | Acc. % (95% CI) | Cut off % | tok/s (±95%) | Peak VRAM MB | kWh / run | g CO₂eq NOR | g CO₂eq DEU | mg CO₂eq/token (DEU) |
+|---|---|---|---|---|---|---|---|---|---|
+| Qwen-1.5B | FP16 | 67.2 (61.2–72.7) | 1.2 | 23.9 ± 0.0 | 2984 | 0.0679 | 1.91 | 22.4 | 0.340 |
+| Qwen-1.5B | NF4 | 64.0 (57.9–69.7) | 4.4 | 15.3 ± 0.1 | 1151 | 0.0753 | 2.12 | 24.8 | 0.369 |
+| LLaMA-1B | FP16 | 37.2 (31.4–43.3) | 2.8 | 40.8 ± 0.3 | 2408 | 0.0265 | 0.74 | 8.7 | 0.201 |
+| LLaMA-1B | NF4 | 39.2 (33.4–45.4) | 0.4 | 26.1 ± 0.8 | 1039 | 0.0286 | 0.80 | 9.4 | 0.226 |
+
+NF4 relative to FP16, same model:
+
+| Model | Speed | Peak VRAM | Accuracy (pts) | Accuracy CIs overlap? | Energy / run | Carbon / token |
+|---|---|---|---|---|---|---|
+| Qwen-1.5B | −36% | −61% | −3.2 | yes | +11% | +9% |
+| LLaMA-1B | −36% | −57% | +2.0 | yes | +8% | +12% |
+
+**What changed compared with the one-shot Phase 1:**
+- **The paradox holds, but it is smaller.** NF4 still saves ~60% VRAM and still costs more energy, because it is ~36% slower on the T4. The carbon penalty is **+8–12%**, not +23–28% (old GSM8K rows) or +26–52% (all old rows).
+- **No measurable accuracy loss.** Both differences are inside the overlapping 95% intervals.
+- **Accuracy was under-counted before.** Qwen FP16 went from 48% to 67%, mostly because the 256-token limit was cutting answers off (now 1–4% are cut off) and because of the string-compare bug. LLaMA FP16 barely changed (37% → 37%).
+- **Repeats are very stable.** Greedy decoding gives identical accuracy on every repeat, and speed varies by under 3%. More questions, not more repeats, is what would tighten the accuracy intervals.
+
+**Platform note: compare only within one platform.** Qwen FP16 GSM8K was also completed on a Colab T4 before that session ran out ([`data/phase1_gsm8k_colab_t4_2026-12-12.jsonl`](data/phase1_gsm8k_colab_t4_2026-12-12.jsonl)). Accuracy matched (66.8% vs 67.2%), but the Kaggle T4 was ~15% slower (23.9 vs 28.2 tok/s) and used ~30% more energy (0.068 vs 0.052 kWh). The same "T4" can differ this much between providers (clocks, power limits, host CPU), so absolute grams are platform-specific; the NF4-vs-FP16 ratios above all come from one machine in one run.
 
 ### Phase 2: can integer kernels remove the penalty? (`carbon_phase2.ipynb`)
 Hypothesis: AWQ (fused 4-bit kernels) or INT8 (the T4 *does* have INT8 tensor cores) should recover the speed, and so the carbon, that NF4 loses.
@@ -66,7 +92,7 @@ What happened so far:
 | `carbon.orig.ipynb` → `carbon.ipynb` | Phase 1, original and annotated |
 | `carbon_phase1_repeats.ipynb` | Phase 1 redo with repeats |
 | `carbon_phase2.ipynb` | Phase 2: AWQ and INT8 |
-| `data/` | Raw CodeCarbon logs |
+| `data/` | Raw CodeCarbon logs; Phase 1 redo result records (`phase1_gsm8k_*.jsonl`) and summary (`phase1_gsm8k_summary.csv`) |
 | `Dockerfile`, `docker-compose.yml`, `requirements.txt` | Reproducible GPU environment |
 
 ## Running
